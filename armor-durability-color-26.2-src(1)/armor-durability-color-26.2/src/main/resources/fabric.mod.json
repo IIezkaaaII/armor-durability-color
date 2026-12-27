@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "armordurabilitycolor",
+  "version": "${version}",
+  "name": "Armor Durability Color",
+  "description": "Отображает прочность брони противников с помощью цвета (зелёный → жёлтый → оранжевый → красный).",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.example.armordurabilitycolor.ArmorDurabilityColorClient"
+    ]
+  },
+  "mixins": [
+    "armordurabilitycolor.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25"
+  }
+}
