@@ -16,16 +16,9 @@ import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Перехватывает отрисовку слоёв брони в Minecraft 26.2 и подменяет цвет (tintedColor)
- * на цвет, зависящий от текущей прочности ItemStack.
- *
- * Примечание: если на вашей минорной сборке 26.2 индекс параметра tintedColor
- * в SubmitNodeCollector#submitModel отличается, проверьте индекс (обычно 6).
- */
 @Mixin(EquipmentLayerRenderer.class)
 public abstract class EquipmentLayerRendererMixin {
 
@@ -49,14 +42,12 @@ public abstract class EquipmentLayerRendererMixin {
         int order,
         CallbackInfo ci
     ) {
-        // Работаем только со слоями брони (гуманоидной)
         if (layerType != EquipmentClientInfo.LayerType.HUMANOID
             && layerType != EquipmentClientInfo.LayerType.HUMANOID_LEGGINGS) {
             CURRENT_DURABILITY_TINT.set(-1);
             return;
         }
 
-        // Если включено ONLY_OTHERS — не красим локального игрока
         if (ArmorDurabilityColorClient.ONLY_OTHERS && state instanceof AvatarRenderState avatarState) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null && avatarState.id == mc.player.getId()) {
@@ -68,17 +59,20 @@ public abstract class EquipmentLayerRendererMixin {
         CURRENT_DURABILITY_TINT.set(ArmorDurabilityColorClient.getDurabilityTintArgb(itemStack));
     }
 
-    @ModifyArg(
-        method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/RenderType;IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;ILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"
-        ),
-        index = 6
+    @Inject(
+        method = "getColorForLayer",
+        at = @At("RETURN"),
+        cancellable = true
     )
-    private int armordurabilitycolor$applyTint(int originalColor) {
+    private static void armordurabilitycolor$applyLayerTint(
+        EquipmentClientInfo.Layer layer,
+        int dyeColor,
+        CallbackInfoReturnable<Integer> cir
+    ) {
         int tint = CURRENT_DURABILITY_TINT.get();
-        return tint != -1 ? tint : originalColor;
+        if (tint != -1) {
+            cir.setReturnValue(tint);
+        }
     }
 
     @Inject(
